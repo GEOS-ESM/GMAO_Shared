@@ -25,7 +25,7 @@
 !
 ! !INTERFACE:
 
-	module m_mpif
+      module m_mpif
 	  implicit none
 	  private	! except
 

@@ -9,8 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added agent-oriented architecture documentation (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/decisions.md`, one `ARCHITECTURE.md` per library directory)
-
 ### Changed
 
 ### Fixed
@@ -21,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Deprecated
+
+## [3.0.5] - 2026-12-01
+
+### Added
+
+- Added agent-oriented architecture documentation (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/decisions.md`, one `ARCHITECTURE.md` per library directory)
+
+### Fixed
+
+- Use standard fixed-form indentation for the `m_mpif` and `m_mpi0` module declarations so CMake/Ninja can detect them after LLVM Flang preprocessing.
 
 ## [3.0.4] - 2026-10-29
 
@@ -944,5 +952,4 @@ be deleted in future releases of MAPL
 - Initial Release with Semantic Versioning
   - Repository split from CVS ESMA Repository.
   - Equivalent to cvs/GEOSadas-5_25_0 release.
-
 
