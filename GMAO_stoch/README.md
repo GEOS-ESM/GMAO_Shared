@@ -259,11 +259,12 @@ I'm in plan mode, so I haven't edited anything. If you switch to the build agent
 
 ## User
 
-Lat-lon grid (im_ll × jm_ll)
-Gaussian grid (lonr × latr)
-l in the code is the zonal wavenumber m, n is the total wavenumber, 
-Truncation jcap
-These are spherical harmonic angular momentum like symbols in mathematical physics, I am confused by what is what and their relationships
+Lat-lon grid (im_ll × jm_ll)\
+Gaussian grid (lonr × latr)\
+l in the code is the zonal wavenumber m, n is the total wavenumber, \
+Truncation jcap T\
+
+These are spherical harmonic angular momentum like symbols in mathematical physics, Can you explain their relationships
 
 ---
 
