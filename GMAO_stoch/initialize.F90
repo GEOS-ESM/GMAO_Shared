@@ -203,18 +203,18 @@ module initialize
     if (cubed) then
       im_ll=-1
       jm_ll=-1
-      if (im_world==12) then
-        im_ll=48
-        jm_ll=25
-      elseif (im_world==24) then
-        im_ll=96
-        jm_ll=49
-      elseif (im_world==48) then
-        im_ll=144
-        jm_ll=91
-      elseif (im_world==90) then
-        im_ll=288
-        jm_ll=181
+      if (im_world==12) then       ! C12 = 7.5 deg
+        im_ll=48                   !
+        jm_ll=25                   !
+      elseif (im_world==24) then   ! C24 = 3.75 deg
+        im_ll=96                   !
+        jm_ll=49                   !
+      elseif (im_world==48) then   ! C48 = 1.875 deg
+        im_ll=144                  ! Lon  2.5  deg
+        jm_ll=91                   ! Lat  2    deg
+     elseif (im_world==90) then    ! C90  1    deg
+        im_ll=288                  ! Lon  1.25 deg
+        jm_ll=181                  ! Lat  1    deg
       elseif (im_world==180) then
         im_ll=576
         jm_ll=361
@@ -261,12 +261,12 @@ module initialize
       jm_gg=94
     endif
     if(im_ll==96.and.jm_ll==49) then
-      jcap =31
+      jcap =30
       im_gg=96
       jm_gg=48
     endif
     if(im_ll==48.and.jm_ll==25) then
-      jcap =15
+      jcap =14       ! see README.md
       im_gg=48
       jm_gg=24
     endif
