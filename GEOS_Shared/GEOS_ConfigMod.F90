@@ -5,7 +5,7 @@
 !  Three configurations of every component:
 !     JASON  the legacy (v11, L72) settings
 !     KROK   the same at L72, and the newer per-component options at other level counts (default)
-!     LUGH   the v12 release model: the KROK options plus GFDL_1M, SHOC-MF, RRTMGP, hydrostatic FV3 up to C720, HGT_SURFACE 0
+!     LUGH   the v12 release model: the KROK options plus SHOC-MF, RRTMGP, hydrostatic FV3 up to C720, HGT_SURFACE 0
 !
 !  AGCM.rc:
 !     MODEL_CONFIG: JASON | KROK | LUGH     base configuration (default KROK). At L72 the base is always JASON.
@@ -20,7 +20,7 @@
 !     TRB  turbulence     (JASON: legacy PBL_SC/Beljaars/Louis/Lock parameter sets, PBLHT_OPTION 4, SMTH_HGT 0, CAP_*DIS 0; LUGH: SHOC-MF)
 !     GF   deep convection (JASON: legacy GF, ZERO_DIFF_* 1; KROK, LUGH: GF2020)
 !     UW   shallow convection (JASON: legacy UW; KROK: new UW; LUGH: none, SHOC-MF replaces it)
-!     CLD  microphysics (LUGH: CLDMICR_OPTION GFDL_1M, otherwise BACM_1M; BACM_1M ice fall JASON 1.0, KROK 0.33 at L137)
+!     CLD  microphysics (JASON: CLDMICR_OPTION BACM_1M; KROK, LUGH: GFDL_1M with a 30 hPa top limit; so L72 is always BACM_1M. The onemsig scaling of cloud evaporation is off by default: onemsig_evap_mask 0, set 7 in &gfdl_mp_nml to turn it on)
 !     MST  = GF + UW + CLD
 !     BKG  background gravity wave drag (JASON: legacy GEOS source; KROK, LUGH: NCAR)
 !     ORO  orographic gravity wave drag (JASON: legacy GEOS scheme; KROK, LUGH: NCAR)
@@ -335,7 +335,7 @@ contains
     character(len=ESMF_MAXSTR) :: opt
     if (trim(c%cldmicr) /= UNSET) then
        opt = adjustl(c%cldmicr)
-    else if (raw_level(c, 'CLD') == CFG_LUGH) then
+    else if (raw_level(c, 'CLD') /= CFG_JASON) then
        opt = 'GFDL_1M'
     else
        opt = 'BACM_1M'
