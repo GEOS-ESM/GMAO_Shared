@@ -1,12 +1,6 @@
-## AI Assistant
+## Part 1: SPPT and SKEB
 
-The main reason the variable names in `GMAO_stoch` files are so hard to read: this code is a port of the **NCEP GFS spectral model's "stochastic physics"**. Most of the cryptic names describe how the GFS split its work across MPI tasks. In GMAO_stoch, `sub_init` sets `nodes = 1` and all spectral work runs on the root task. So arrays like `lats_nodes_r` are leftovers, and their values here are trivial.
-
----
-
-## Part 1: What GMAO_stoch does
-
-It makes two kinds of random perturbation fields for the model:
+This code makes two kinds of random perturbation fields for the model:
 
 | Scheme | Output | What it is |
 |---|---|---|
@@ -242,37 +236,25 @@ The reverse direction (`four2fln_gg`, never called) is `c_n^m = Σ_{ĵ≤latr/2}
 
 ---
 
-## Three things I noticed while reading
 
-1. **Odd `jcap` breaks the coefficient layout, which affects C12 and C24.** `sub_setup` sets `jbasev = ⌊l(T+2)/2⌋`. That layout only fits when T is even. With T15 or T31, the even-array slot for (m=0, n=T+1) is the same slot as (m=1, n=1): slot 9 for T15, slot 17 for T31. I confirmed this with a short script; T62 and larger have no overlap. The effects:
-   - The top-row zeroing sets `snnp1ev` and `kenorm_e` for (1,1) to 0. `dezouv` then computes 0/0, so **SKEB winds become NaN**.
-   - `epse` for (0,T+1) becomes 0, so `pln2eo_r` divides by zero. A debug build that traps floating-point errors would stop there.
-   - In SPPT, the m=0 Legendre sum picks up a stray c₁¹·P̄₁¹ term.
+## Part 3: Spherical harmonics symbols related to mathematical physics
 
-   C48 and finer grids use even T and are not affected. Your commit `59b5733` added C12/C24 with T15/T31, so this matters for those tests. Two ways to fix it: use even truncations (for example T14/T30), or compute `jbasev`/`jbasod` as running totals, the way GFS does.
-2. **The SKEB u/v look wrong (please verify).** `get_pattern_skeb` passes the vorticity into the *divergence* slots of `vrtdivspect_to_uvgrid` and swaps the u and v outputs. Working through `dezouv`, the result is (−u_ψ, v_ψ), not the non-divergent wind (u_ψ, v_ψ) of the streamfunction.
-3. **The `skeb(n)` amplitude has no effect.** With `skeb_varspect_opt=1` and `opt_jff=.false.`, `F0` is divided by σ and the AR(1) step multiplies by σ again, so σ cancels. `skeb(1)=0.28` in `stoch.rc` only switches SKEB on.
+Question: 
 
-I'm in plan mode, so I haven't edited anything. If you switch to the build agent, I can fix the odd-`jcap` layout or add comments with this glossary to the source files.
-
----
-
-## User
-
-Lat-lon grid (im_ll × jm_ll)\
-Gaussian grid (lonr × latr)\
+Lat-lon grid (im_ll × jm_ll) \
+Gaussian grid (lonr × latr) \
 l in the code is the zonal wavenumber m, n is the total wavenumber, \
-Truncation jcap T\
+Truncation jcap T 
 
-These are spherical harmonic angular momentum like symbols in mathematical physics, Can you explain their relationships
+These are spherical harmonic angular momentum like symbols in mathematical physics, what are their relationships
 
 ---
 
-## Assistant
+Answer:
 
 The confusing part is that this code uses the letters the **opposite way from physics**. Once you swap them, the rest maps directly onto the angular-momentum algebra you already know.
 
-## 1. The letter swap
+### 1. The letter swap
 
 | Meaning | Physics (Y_ℓ^m) | GFS code (most files) | `patterngenerator.f90` |
 |---|---|---|---|
@@ -304,7 +286,7 @@ A few code quantities are familiar QM objects:
 
 **Physical meaning:** m = number of waves around a latitude circle. n − m = number of zero crossings from pole to pole. n alone sets the horizontal size: wavelength ≈ 2πa/n (for n = 126, about 320 km).
 
-## 2. Three spaces and how they connect
+### 2. Three spaces and how they connect
 
 ```
  spectral space            Gaussian grid             lat-lon grid           cubed sphere
@@ -314,7 +296,7 @@ A few code quantities are familiar QM objects:
  size set by jcap = T      size set by T              size set by C_N
 ```
 
-### (a) Spectral space: the truncation T = `jcap`
+#### (a) Spectral space: the truncation T = `jcap`
 
 You keep every (n, m) with 0 ≤ m ≤ n ≤ T, a triangle. That's "triangular truncation", the "T" in T126.
 
@@ -333,7 +315,7 @@ You keep every (n, m) with 0 ≤ m ≤ n ≤ T, a triangle. That's "triangular t
 
 T is the only real resolution setting. Everything else is chosen to match it.
 
-### (b) The Gaussian grid (`lonr × latr`): tied to T by math
+#### (b) The Gaussian grid (`lonr × latr`): tied to T by math
 
 This is the grid where spectral ↔ grid conversion is **exact**:
 
@@ -361,7 +343,7 @@ The pairs in `get_pert_grid` are the classic NCEP quadratic grids:
 
 So the Gaussian grid points are about 1.5× denser than the smallest wave. For example, T126 gives about 0.94° grid spacing, while its shortest half-wavelength is about 1.4°.
 
-### (c) The lat-lon grid (`im_ll × jm_ll`): tied to the cube size, not to T
+#### (c) The lat-lon grid (`im_ll × jm_ll`): tied to the cube size, not to T
 
 This is a regular grid that includes the poles. It exists only so MAPL/ESMF can regrid the result to the cubed sphere. Spacing is Δλ = 360°/im_ll and Δφ = 180°/(jm_ll−1).
 
@@ -377,30 +359,11 @@ This is a regular grid that includes the poles. It exists only so MAPL/ESMF can 
 
 From C48 up, these are the standard GEOS lat-lon grids (144×91, 288×181, …). No formula links them to T; they're chosen to roughly match the cube's grid spacing. The step from the Gaussian grid to the lat-lon grid is an interpolation, not an exact transform.
 
-## 3. The whole chain for C90
 
-```
-T = 126                    →  8,128 coefficient pairs (n, m≥0)
-Gaussian grid 384 × 190    →  72,960 points   (exact Legendre + FFT)
-lat-lon grid  288 × 181    →  52,128 points   (interpolation)
-cubed sphere  6 × 90 × 90  →  48,600 points   (ESMF bilinear)
-```
+## Part 4:  Minor considerations for using T14 for C12 and T30 for C24 (not using T15 and T31)
 
-The truncation T controls how small the random features can be. The other two grids are carriers: the Gaussian grid makes the transform exact, and the lat-lon grid is a format the regridder accepts.
 
----
-
-## User
-
-You said my T15 for C12 and T31 for C24 have problems. You want to change them to T14 and T30, Can you explain more?
-
----
-
-## Assistant
-
-Yes. I checked it by reproducing the code's fill order in a short script for T14, T15, T30 and T31 (results below).
-
-## 1. How the coefficients are stored
+### 1. How the coefficients are stored
 
 Each parity has one long 1-D array: `trie_ls` for n−m even, `trio_ls` for n−m odd. Each zonal wavenumber m gets a block in it, and the block starts right after offset
 
@@ -431,7 +394,7 @@ m=1:                                             │ n=1   n=3   n=5 ...
 
 For T14, the m=0 block holds n = 0…14 in slots 1–8. Its top row (n=15) has odd parity, so it goes in the other array and nothing spills over. The m=0 block is the only one that overflows; every other block fits for any T.
 
-## 2. What goes wrong at T15 and T31
+### 2. What goes wrong at T15 and T31
 
 The code first fills in the real values for each block, then sets the top rows to zero, and the m=0 Legendre sum reads all of its slots. So the shared slot gets corrupted:
 
@@ -454,25 +417,3 @@ What that does to each output:
 | **Setup** (both) | `pln2eo_r` divides by zero once. In a normal build the bad value is overwritten right away, so no harm. In a debug build that traps floating-point errors (e.g. `-fpe0`), the run stops there. |
 
 C48 and finer grids use even T (62, 126, 254, 574, 878), so they are not affected.
-
-## 3. Two ways to fix it
-
-**Option A: use T14 for C12 and T30 for C24.** You change only the two `jcap` values in `get_pert_grid`.
-- The Gaussian grids still meet the no-aliasing rule: T14 needs 43 ≤ 48 and 21.5 ≤ 24; T30 needs 91 ≤ 96 and 45.5 ≤ 48.
-- Cost: you lose the top wavenumber shell. The smallest half-wavelength (πa/T) grows from about 1330 to 1430 km at C12, and from about 646 to 667 km at C24. That hardly matters for random patterns.
-- Pattern amplitude stays the same, because `setvarspect` rescales the pattern to unit variance.
-- C48 and finer runs are untouched.
-- I would also add a check in `get_pert_grid` that stops if `jcap` is odd, so this can't come back.
-
-**Option B: keep T15/T31 and fix the layout.** Compute the block starts as running totals:
-
-```
-jbasev(0) = 0,   jbasev(m+1) = jbasev(m) + ⌊(T+3−m)/2⌋
-jbasod(0) = 0,   jbasod(m+1) = jbasod(m) + ⌊(T+2−m)/2⌋
-```
-
-- This works for any T and still fits in `len_trie_ls`.
-- Every routine reads the offsets from `ls_node(:,2:3)`, so only `sub_setup` changes.
-- It does change memory layout at every resolution, so you'd need a zero-diff check for C48 and finer. The math is the same, and random numbers are assigned by (n,m) through `idx_e`, not by slot, so results should match. Different memory alignment in BLAS could still cause tiny differences.
-
-I'd go with **Option A**. It is the smallest change, and existing resolutions stay exactly as they are. Choose Option B if you need T15/T31 specifically. Either way, I'm still in plan mode, so switch to the build agent when you want me to make the change.
