@@ -4,30 +4,41 @@
 !
 !  Three configurations of every component:
 !     JASON  the legacy (v11, L72) settings
-!     KROK   the same at L72, and the newer per-component options at other level counts (default)
-!     LUGH   the v12 release model: the KROK options plus SHOC-MF, RRTMGP, hydrostatic FV3 up to C720, HGT_SURFACE 0
+!     KROK   the newer per-component options at LM /= 72 (default MODEL_CONFIG). At L72 the base is always JASON.
+!     LUGH   KROK plus SHOC-MF turbulence, no UW and SEQUENTIAL_PHYSICS 2
+!  KROK and LUGH differ only in TRB (Lock-Louis vs SHOC-MF + EDMF), UW (new UW vs none) and SEQ (SEQUENTIAL_PHYSICS default 0 vs 2),
+!  and in the settings that follow SHOC (PDFSHAPE, PDF_WQC_FULL, PDF_CQ_QSAT, EDMF_DOMF, SHALLOW_OPTION). For every other token LUGH
+!  is folded into KROK (config_of never returns LUGH for them); only TRB and UW can report LUGH.
+!  Shared by KROK and LUGH at LM /= 72:
+!     HGT_SURFACE 0; hydrostatic FV3 with hord_mt 5 (unstretched, up to C720); NCAR_EFFGWORO 1.0 with NCAR_NRDG 16;
+!     RRTMGP radiation with SOLAR_LB_MAX_PASSES 10; GFDL_1M cloud settings (CNV_FRACTION_MIN/MAX/EXP 300/2000/0.7,
+!     ICE_FRACTION_POLYNOMIAL RAW_MODIS); GFDL defaults c_paut_s 0.25, c_paut_u 0.75, use_rhc_cevap T, rhc_cevap 0.85, tau_l2v 450;
+!     GFDL_MP_PLID 10 hPa top limit; onemsig_evap_mask default 7.
+!  Level-dependent numerics are not config: n_zfilter (npz thresholds), GWD PGWV = NINT(32*LM/181).
 !
 !  AGCM.rc:
 !     MODEL_CONFIG: JASON | KROK | LUGH     base configuration (default KROK). At L72 the base is always JASON.
 !     JASON_CONFIG: gf_uw_trb               components that use the JASON settings   ('_' or ',' between tokens; a blank cannot be
 !     KROK_CONFIG:  rad                     components that use the KROK settings     used: MAPL reads only the first word)
-!     LUGH_CONFIG:  cld                     components that use the LUGH settings
+!     LUGH_CONFIG:  trb_uw                  components that use the LUGH settings (only TRB, UW are distinct; others fold to KROK)
 !     The lists also apply at L72 and override the base. A token named in two lists stops the run.
+!     SEQUENTIAL_PHYSICS: explicit value wins (config_seq); default 2 if TRB is LUGH and SHOC-MF is on, else 0.
+!       A value > 0 outside LUGH SHOC prints a warning (not yet verified).
 !
 !  Tokens:
 !     DYN  FV3 dynamics   (hydrostatic, fv_sg_adj, n_sponge, hord_mt, REMAP_FIX)
 !     SFC  HGT_SURFACE default: JASON 0, KROK 50 m, LUGH 0
 !     TRB  turbulence     (JASON: legacy PBL_SC/Beljaars/Louis/Lock parameter sets, PBLHT_OPTION 4, SMTH_HGT 0, CAP_*DIS 0; LUGH: SHOC-MF)
-!     GF   deep convection (JASON: legacy GF, ZERO_DIFF_* 1; KROK, LUGH: GF2020)
+!     GF   deep convection (JASON: legacy GF, ZERO_DIFF_* 1; KROK/LUGH: GF2020)
 !     UW   shallow convection (JASON: legacy UW; KROK: new UW; LUGH: none, SHOC-MF replaces it)
-!     CLD  microphysics (JASON: CLDMICR_OPTION BACM_1M; KROK, LUGH: GFDL_1M with a 30 hPa top limit; so L72 is always BACM_1M. The onemsig scaling of cloud evaporation is off by default: onemsig_evap_mask 0, set 7 in &gfdl_mp_nml to turn it on)
+!     CLD  microphysics (JASON: CLDMICR_OPTION BACM_1M; KROK/LUGH: GFDL_1M with a 10 hPa top limit; so L72 is always BACM_1M. onemsig_evap_mask defaults to 7)
 !     MST  = GF + UW + CLD
 !     BKG  background gravity wave drag (JASON: legacy GEOS source; KROK, LUGH: NCAR)
 !     ORO  orographic gravity wave drag (JASON: legacy GEOS scheme; KROK, LUGH: NCAR)
 !     GWD  = BKG + ORO
-!     RAD  radiation (JASON: no precipitation in RRTMG; KROK: precipitation in RRTMG; LUGH: RRTMGP)
+!     RAD  radiation (JASON: no precipitation in RRTMG; KROK/LUGH: RRTMGP, v1.8 data files)
 !     CHM  prescribed chemistry (PChem H2O/OX DELP, PCRIT)
-!     IAU  replay increments (mkiau): JASON = legacy increment and no vertical filter, otherwise analysis levels and TUV filter
+!     IAU  currently unused (mkiau decides on LM /= 72); the token is accepted but has no effect
 !  A specific token wins over its group (MST, GWD).
 !
 !  SHOC-MF replaces UW shallow convection and Lock-Louis turbulence: it is on only if TRB and UW are both LUGH (or TURBULENCE_DO_SHOC is
@@ -46,7 +57,7 @@ module GEOS_ConfigMod
   private
 
   public :: CFG_JASON, CFG_KROK, CFG_LUGH
-  public :: config_of, jason_on, lugh_on, config_cldmicr, config_shoc, config_pdfshape, config_rrtmgp_dir
+  public :: config_of, jason_on, lugh_on, config_cldmicr, config_shoc, config_pdfshape, config_rrtmgp_dir, config_seq
 
   integer, parameter :: CFG_JASON = 1, CFG_KROK = 2, CFG_LUGH = 3
 
@@ -68,6 +79,9 @@ module GEOS_ConfigMod
   interface config_pdfshape
      module procedure config_pdfshape_mapl, config_pdfshape_cf
   end interface
+  interface config_seq
+     module procedure config_seq_mapl, config_seq_cf
+  end interface
 
   integer, parameter :: NTOK = 13
   character(len=3), parameter :: KNOWN(NTOK) = [ 'DYN','SFC','TRB','GF ','UW ','CLD','MST','GWD','BKG','ORO','RAD','CHM','IAU' ]
@@ -81,6 +95,7 @@ module GEOS_ConfigMod
      character(len=ESMF_MAXSTR) :: shoc    = UNSET   ! TURBULENCE_DO_SHOC (explicit only)
      character(len=ESMF_MAXSTR) :: pdf     = UNSET   ! PDFSHAPE (explicit only)
      integer :: lm = -1                              ! AGCM_LM
+     real    :: seq = -999.                          ! SEQUENTIAL_PHYSICS (explicit only)
   end type cfg_t
 
   character(len=ESMF_MAXSTR), save :: announced(96) = ''
@@ -129,6 +144,7 @@ contains
     call MAPL_GetResource(MAPL_state, c%shoc,     'TURBULENCE_DO_SHOC:', default=UNSET, RC=status)
     call MAPL_GetResource(MAPL_state, c%pdf,      'PDFSHAPE:',           default=UNSET, RC=status)
     call MAPL_GetResource(MAPL_state, c%lm,       'AGCM_LM:',            default=-1,    RC=status)
+    call MAPL_GetResource(MAPL_state, c%seq,      'SEQUENTIAL_PHYSICS:', default=-999., RC=status)
     if (.not. checked) then
        do i = 1, NOLD
           call MAPL_GetResource(MAPL_state, tmp, trim(OLD_KEYS(i))//':', default=UNSET, RC=status)
@@ -152,6 +168,7 @@ contains
     call MAPL_GetResource(CF, c%shoc,     'TURBULENCE_DO_SHOC:', default=UNSET, RC=status)
     call MAPL_GetResource(CF, c%pdf,      'PDFSHAPE:',           default=UNSET, RC=status)
     call MAPL_GetResource(CF, c%lm,       'AGCM_LM:',            default=-1,    RC=status)
+    call MAPL_GetResource(CF, c%seq,      'SEQUENTIAL_PHYSICS:', default=-999., RC=status)
     if (.not. checked) then
        do i = 1, NOLD
           call MAPL_GetResource(CF, tmp, trim(OLD_KEYS(i))//':', default=UNSET, RC=status)
@@ -280,6 +297,10 @@ contains
     do k = 1, 3
        if (in_list(c, k, trim(tk))) raw_level = k
     end do
+    if (raw_level == CFG_LUGH .and. trim(tk) /= 'TRB' .and. trim(tk) /= 'UW') then
+       raw_level = CFG_KROK
+       call announce('LUGH for '//trim(tk)//' is the same as KROK (LUGH differs only in TRB, UW, SEQUENTIAL_PHYSICS): using KROK')
+    end if
   end function raw_level
 
   integer function c_level(c, token, lm_in)
@@ -329,6 +350,24 @@ contains
     end if
     call announce('SHOC-MF='//merge('on ', 'off', c_shoc))
   end function c_shoc
+
+  real function c_seq(c)
+    type(cfg_t), intent(in) :: c
+    character(len=ESMF_MAXSTR) :: msg
+    logical :: lugh_shoc
+    lugh_shoc = raw_level(c, 'TRB') == CFG_LUGH .and. c_shoc(c)
+    if (c%seq > -900.) then
+       c_seq = c%seq
+       if (c_seq > 0. .and. .not. lugh_shoc) then
+          write(msg, '(A,F0.1,A)') 'WARNING: SEQUENTIAL_PHYSICS=', c_seq, ' outside LUGH is not yet verified'
+          call announce(msg)
+       end if
+    else if (lugh_shoc) then
+       c_seq = 2.0
+    else
+       c_seq = 0.0
+    end if
+  end function c_seq
 
   function c_cldmicr(c) result(opt)
     type(cfg_t), intent(in) :: c
@@ -389,6 +428,13 @@ contains
     config_shoc_mapl = c_shoc(c)
   end function config_shoc_mapl
 
+  real function config_seq_mapl(MAPL_state)
+    type(MAPL_MetaComp), intent(inout) :: MAPL_state
+    type(cfg_t) :: c
+    call read_cfg_mapl(MAPL_state, c)
+    config_seq_mapl = c_seq(c)
+  end function config_seq_mapl
+
   function config_cldmicr_mapl(MAPL_state) result(opt)
     type(MAPL_MetaComp), intent(inout) :: MAPL_state
     character(len=ESMF_MAXSTR) :: opt
@@ -404,11 +450,11 @@ contains
     config_pdfshape_mapl = c_pdfshape(c)
   end function config_pdfshape_mapl
 
-  ! Directory prefix of the RRTMGP data files: with the LUGH radiation the v1.8 files of the ExtData tree, otherwise empty (bare file names)
+  ! Directory prefix of the RRTMGP data files: with RRTMGP (RAD not JASON) the v1.8 files of the ExtData tree, otherwise empty (bare file names)
   function config_rrtmgp_dir(MAPL_state) result(dir)
     type(MAPL_MetaComp), intent(inout) :: MAPL_state
     character(len=40) :: dir
-    if (lugh_on_mapl(MAPL_state, 'RAD')) then
+    if (.not. jason_on_mapl(MAPL_state, 'RAD')) then
        dir = 'ExtData/g5gcm/radiation/RRTMGP/v1.8/'
     else
        dir = ' '
@@ -446,6 +492,13 @@ contains
     call read_cfg_cf(CF, c)
     config_shoc_cf = c_shoc(c)
   end function config_shoc_cf
+
+  real function config_seq_cf(CF)
+    type(ESMF_Config), intent(inout) :: CF
+    type(cfg_t) :: c
+    call read_cfg_cf(CF, c)
+    config_seq_cf = c_seq(c)
+  end function config_seq_cf
 
   function config_cldmicr_cf(CF) result(opt)
     type(ESMF_Config), intent(inout) :: CF
