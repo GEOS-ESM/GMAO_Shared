@@ -8,7 +8,7 @@
 !
 ! !INTERFACE:
 
-	module m_mpi0
+      module m_mpi0
 	implicit none
 	private	! except
 

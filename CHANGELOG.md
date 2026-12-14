@@ -9,15 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added agent-oriented architecture documentation (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/decisions.md`, one `ARCHITECTURE.md` per library directory)
-
 ### Changed
+
+- Added in GMAO_stach/initialize.F90 the C12/24 latlon,gaussian specs (im,jm,jcap) and a local readme file for GMAO_stach
 
 ### Fixed
 
 ### Removed
 
 ### Deprecated
+
+## [3.0.6] - 2026-12-02
+
+### Fixed
+
+- Improve NAG Fortran compiler compatibility, including standard Fortran replacements for compiler-specific calls and fixes for argument type and array mismatches.
+- Fix the user CPU timer in `GMAO_mpeu/m_random.F` to use the correctly sized clock values.
+
+## [3.0.5] - 2026-12-01
+
+### Added
+
+- Added agent-oriented architecture documentation (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/decisions.md`, one `ARCHITECTURE.md` per library directory)
+
+### Fixed
+
+- Use standard fixed-form indentation for the `m_mpif` and `m_mpi0` module declarations so CMake/Ninja can detect them after LLVM Flang preprocessing.
 
 ## [3.0.4] - 2026-10-29
 
@@ -941,5 +958,4 @@ be deleted in future releases of MAPL
 - Initial Release with Semantic Versioning
   - Repository split from CVS ESMA Repository.
   - Equivalent to cvs/GEOSadas-5_25_0 release.
-
 
