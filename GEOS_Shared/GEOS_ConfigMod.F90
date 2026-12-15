@@ -11,6 +11,7 @@
 !  is folded into KROK (config_of never returns LUGH for them); only TRB and UW can report LUGH.
 !  Shared by KROK and LUGH at LM /= 72:
 !     HGT_SURFACE 0; hydrostatic FV3 with hord_mt 5 (unstretched, up to C720); NCAR_EFFGWORO 1.0 with NCAR_NRDG 16;
+!     NCAR_ET_FAC_DTDTM 2.0 (code default of the NCAR background GWD, tuned on L137; JASON has NCAR_EFFGWBKG 0, so it does not act there);
 !     RRTMGP radiation with SOLAR_LB_MAX_PASSES 10; GFDL_1M cloud settings (CNV_FRACTION_MIN/MAX/EXP 300/2000/0.7,
 !     ICE_FRACTION_POLYNOMIAL RAW_MODIS); GFDL defaults c_paut_s 0.25, c_paut_u 0.75, use_rhc_cevap T, rhc_cevap 0.85, tau_l2v 450;
 !     GFDL_MP_PLID 10 hPa top limit; onemsig_evap_mask default 7.
