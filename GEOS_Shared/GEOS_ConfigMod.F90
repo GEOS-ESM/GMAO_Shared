@@ -1,53 +1,27 @@
 !  GEOS_ConfigMod -- model configuration switches shared by the GEOSgcm_GridComp components.
 !
-!  Documentation of the switches: this header.
-!
-!  Three configurations of every component:
-!     JASON  the legacy (v11, L72) settings
-!     KROK   the newer per-component options at LM /= 72 (default MODEL_CONFIG). At L72 the base is always JASON.
-!     LUGH   KROK plus SHOC-MF turbulence, no UW and SEQUENTIAL_PHYSICS 2
-!  KROK and LUGH differ only in TRB (Lock-Louis vs SHOC-MF + EDMF), UW (new UW vs none) and SEQ (SEQUENTIAL_PHYSICS default 0 vs 2),
-!  and in the settings that follow SHOC (PDFSHAPE, PDF_WQC_FULL, PDF_CQ_QSAT, EDMF_DOMF, SHALLOW_OPTION). For every other token LUGH
-!  is folded into KROK (config_of never returns LUGH for them); only TRB and UW can report LUGH.
-!  Shared by KROK and LUGH at LM /= 72:
-!     HGT_SURFACE 0; hydrostatic FV3 with hord_mt 5 (unstretched, up to C720); NCAR_EFFGWORO 1.0 with NCAR_NRDG 16;
-!     NCAR_ET_FAC_DTDTM 2.0 (code default of the NCAR background GWD, tuned on L137; JASON has NCAR_EFFGWBKG 0, so it does not act there);
-!     RRTMGP radiation with SOLAR_LB_MAX_PASSES 10; GFDL_1M cloud settings (CNV_FRACTION_MIN/MAX/EXP 300/2000/0.7,
-!     ICE_FRACTION_POLYNOMIAL RAW_MODIS); GFDL defaults c_paut_s 0.25, c_paut_u 0.75, use_rhc_cevap T, rhc_cevap 0.85, tau_l2v 450;
-!     GFDL_MP_PLID 10 hPa top limit; onemsig_evap_mask default 7.
-!  Level-dependent numerics are not config: n_zfilter (npz thresholds), GWD PGWV = NINT(32*LM/181).
+!  Configurations:
+!     JASON  legacy (v11, L72) settings
+!     KROK   newer per-component options at LM /= 72 (default MODEL_CONFIG). At L72 the base is JASON.
+!     LUGH   KROK plus SHOC-MF turbulence, no UW, SEQUENTIAL_PHYSICS 2, and LUGH token reporting (including CLD).
 !
 !  AGCM.rc:
-!     MODEL_CONFIG: JASON | KROK | LUGH     base configuration (default KROK). At L72 the base is always JASON.
-!     JASON_CONFIG: gf_uw_trb               components that use the JASON settings   ('_' or ',' between tokens; a blank cannot be
-!     KROK_CONFIG:  rad                     components that use the KROK settings     used: MAPL reads only the first word)
-!     LUGH_CONFIG:  trb_uw                  components that use the LUGH settings (only TRB, UW are distinct; others fold to KROK)
-!     The lists also apply at L72 and override the base. A token named in two lists stops the run.
-!     SEQUENTIAL_PHYSICS: explicit value wins (config_seq); default 2 if TRB is LUGH and SHOC-MF is on, else 0.
-!       A value > 0 outside LUGH SHOC prints a warning (not yet verified).
+!     MODEL_CONFIG: JASON | KROK | LUGH     base configuration (default KROK). At L72 the base is JASON.
+!     JASON_CONFIG: ...                     tokens forced to JASON ('_' or ',' separated)
+!     KROK_CONFIG:  ...                     tokens forced to KROK
+!     LUGH_CONFIG:  ...                     tokens forced to LUGH
 !
 !  Tokens:
-!     DYN  FV3 dynamics   (hydrostatic, fv_sg_adj, n_sponge, hord_mt, REMAP_FIX)
-!     SFC  HGT_SURFACE default: JASON 0, KROK 50 m, LUGH 0
-!     TRB  turbulence     (JASON: legacy PBL_SC/Beljaars/Louis/Lock parameter sets, PBLHT_OPTION 4, SMTH_HGT 0, CAP_*DIS 0; LUGH: SHOC-MF)
-!     GF   deep convection (JASON: legacy GF, ZERO_DIFF_* 1; KROK/LUGH: GF2020)
-!     UW   shallow convection (JASON: legacy UW; KROK: new UW; LUGH: none, SHOC-MF replaces it)
-!     CLD  microphysics (JASON: CLDMICR_OPTION BACM_1M; KROK/LUGH: GFDL_1M with a 10 hPa top limit; so L72 is always BACM_1M. onemsig_evap_mask defaults to 7)
-!     MST  = GF + UW + CLD
-!     BKG  background gravity wave drag (JASON: legacy GEOS source; KROK, LUGH: NCAR)
-!     ORO  orographic gravity wave drag (JASON: legacy GEOS scheme; KROK, LUGH: NCAR)
-!     GWD  = BKG + ORO
-!     RAD  radiation (JASON: no precipitation in RRTMG; KROK/LUGH: RRTMGP, v1.8 data files)
-!     CHM  prescribed chemistry (PChem H2O/OX DELP, PCRIT)
-!     IAU  currently unused (mkiau decides on LM /= 72); the token is accepted but has no effect
-!  A specific token wins over its group (MST, GWD).
+!     DYN, SFC, TRB, GF, UW, CLD, MST (=GF+UW+CLD), GWD (=BKG+ORO), BKG, ORO, RAD, CHM, IAU
 !
-!  SHOC-MF replaces UW shallow convection and Lock-Louis turbulence: it is on only if TRB and UW are both LUGH (or TURBULENCE_DO_SHOC is
-!  set). If only one of them is LUGH, SHOC-MF is off and that one falls back to its KROK setting. PDFSHAPE is 6 with SHOC-MF and 1
-!  otherwise, for the turbulence and every microphysics scheme.
+!  SHOC-MF coupling:
+!     SHOC-MF is on by default when both TRB and UW resolve to LUGH (unless overridden by TURBULENCE_DO_SHOC).
+!     If only one of TRB or UW is LUGH, c_level logs a notice and falls that token back to KROK for coupling clarity.
 !
-!  An explicit key in AGCM.rc (or fvcore_layout.rc) always overrides what a component derives from these switches.
-!  The old JASON_* keys no longer exist and KROK_CONFIG no longer takes ALL/AUTO/NONE: the program stops if one is found.
+!  HGT_SURFACE defaults (config_hgt_surface):
+!     LM == 72 -> 0.0
+!     LUGH (any LM, unless overridden to JASON/KROK via SFC) -> 0.0
+!     KROK with LM /= 72 -> 50.0
 
 module GEOS_ConfigMod
 
@@ -58,45 +32,37 @@ module GEOS_ConfigMod
   private
 
   public :: CFG_JASON, CFG_KROK, CFG_LUGH
-  public :: config_of, jason_on, lugh_on, config_cldmicr, config_shoc, config_pdfshape, config_rrtmgp_dir, config_seq
+  public :: config_of, jason_on, krok_on, lugh_on
+  public :: config_cldmicr, config_shoc, config_pdfshape, config_rrtmgp_dir, config_seq
+  public :: config_hgt_surface
+  public :: sh_sigma, md_sigma, dp_sigma, gw_sigma
 
   integer, parameter :: CFG_JASON = 1, CFG_KROK = 2, CFG_LUGH = 3
 
-  interface config_of
-     module procedure config_of_mapl, config_of_cf
-  end interface
-  interface jason_on
-     module procedure jason_on_mapl, jason_on_cf
-  end interface
-  interface lugh_on
-     module procedure lugh_on_mapl, lugh_on_cf
-  end interface
-  interface config_cldmicr
-     module procedure config_cldmicr_mapl, config_cldmicr_cf
-  end interface
-  interface config_shoc
-     module procedure config_shoc_mapl, config_shoc_cf
-  end interface
-  interface config_pdfshape
-     module procedure config_pdfshape_mapl, config_pdfshape_cf
-  end interface
-  interface config_seq
-     module procedure config_seq_mapl, config_seq_cf
-  end interface
+  interface config_of;          module procedure config_of_mapl,          config_of_cf;          end interface
+  interface jason_on;           module procedure jason_on_mapl,           jason_on_cf;           end interface
+  interface krok_on;            module procedure krok_on_mapl,            krok_on_cf;            end interface
+  interface lugh_on;            module procedure lugh_on_mapl,            lugh_on_cf;            end interface
+  interface config_cldmicr;     module procedure config_cldmicr_mapl,     config_cldmicr_cf;     end interface
+  interface config_shoc;        module procedure config_shoc_mapl,        config_shoc_cf;        end interface
+  interface config_pdfshape;    module procedure config_pdfshape_mapl,    config_pdfshape_cf;    end interface
+  interface config_seq;         module procedure config_seq_mapl,         config_seq_cf;         end interface
+  interface config_hgt_surface; module procedure config_hgt_surface_mapl, config_hgt_surface_cf; end interface
 
   integer, parameter :: NTOK = 13
-  character(len=3), parameter :: KNOWN(NTOK) = [ 'DYN','SFC','TRB','GF ','UW ','CLD','MST','GWD','BKG','ORO','RAD','CHM','IAU' ]
+  character(len=3), parameter :: KNOWN(NTOK) = [ &
+       'DYN','SFC','TRB','GF ','UW ','CLD','MST','GWD','BKG','ORO','RAD','CHM','IAU' ]
   character(len=*), parameter :: UNSET = 'UNSET'
   character(len=8), parameter :: CFGNAME(3) = [ 'JASON   ','KROK    ','LUGH    ' ]
 
   type cfg_t
-     character(len=ESMF_MAXSTR) :: model   = UNSET   ! MODEL_CONFIG
-     character(len=ESMF_MAXSTR) :: lists(3) = UNSET  ! JASON_CONFIG, KROK_CONFIG, LUGH_CONFIG
-     character(len=ESMF_MAXSTR) :: cldmicr = UNSET   ! CLDMICR_OPTION (explicit only)
-     character(len=ESMF_MAXSTR) :: shoc    = UNSET   ! TURBULENCE_DO_SHOC (explicit only)
-     character(len=ESMF_MAXSTR) :: pdf     = UNSET   ! PDFSHAPE (explicit only)
-     integer :: lm = -1                              ! AGCM_LM
-     real    :: seq = -999.                          ! SEQUENTIAL_PHYSICS (explicit only)
+     character(len=ESMF_MAXSTR) :: model    = UNSET
+     character(len=ESMF_MAXSTR) :: lists(3) = UNSET
+     character(len=ESMF_MAXSTR) :: cldmicr  = UNSET
+     character(len=ESMF_MAXSTR) :: shoc     = UNSET
+     character(len=ESMF_MAXSTR) :: pdf      = UNSET
+     integer                    :: lm       = -1
+     real                       :: seq      = -999.
   end type cfg_t
 
   character(len=ESMF_MAXSTR), save :: announced(96) = ''
@@ -104,22 +70,36 @@ module GEOS_ConfigMod
   logical, save :: checked = .false.
 
   integer, parameter :: NOLD = 8
-  character(len=14), parameter :: OLD_KEYS(NOLD) = [ 'JASON_UW      ','JASON_MFD_SC  ','JASON_PBL_SC  ','JASON_BELJAARS',  &
-                                                     'JASON_LOUIS   ','JASON_LOCK    ','JASON_BKG     ','JASON_ORO     ' ]
-  character(len=6),  parameter :: NEW_TOKEN(NOLD) = [ 'UW    ','UW    ','TRB   ','TRB   ','TRB   ','TRB   ','BKG   ','ORO   ' ]
+  character(len=14), parameter :: OLD_KEYS(NOLD) = [ &
+       'JASON_UW      ','JASON_MFD_SC  ','JASON_PBL_SC  ','JASON_BELJAARS', &
+       'JASON_LOUIS   ','JASON_LOCK    ','JASON_BKG     ','JASON_ORO     ' ]
+  character(len=6),  parameter :: NEW_TOKEN(NOLD) = [ &
+       'UW    ','UW    ','TRB   ','TRB   ','TRB   ','TRB   ','BKG   ','ORO   ' ]
+
+  ! ---------------------------------------------------------------------------
+  ! Scale-aware parameters (all lengths in meters), initialized to baseline
+  ! defaults and updated once when populate_cfg runs.
+  ! ---------------------------------------------------------------------------
+  real, parameter :: SH_SIGMA_DX_DEF =  750.0, SH_SIGMA_EXP_DEF = 2.0
+  real, parameter :: MD_SIGMA_DX_DEF =  750.0, MD_SIGMA_EXP_DEF = 2.0
+  real, parameter :: DP_SIGMA_DX_DEF =  750.0, DP_SIGMA_EXP_DEF = 2.0
+  real, parameter :: GW_SIGMA_DX_DEF = 1000.0, GW_SIGMA_EXP_DEF = 1.0
+
+  real, save :: sh_dx_cfg  = SH_SIGMA_DX_DEF, sh_exp_cfg  = SH_SIGMA_EXP_DEF
+  real, save :: md_dx_cfg  = MD_SIGMA_DX_DEF, md_exp_cfg  = MD_SIGMA_EXP_DEF
+  real, save :: dp_dx_cfg  = DP_SIGMA_DX_DEF, dp_exp_cfg  = DP_SIGMA_EXP_DEF
+  real, save :: gw_dx_cfg  = GW_SIGMA_DX_DEF, gw_exp_cfg  = GW_SIGMA_EXP_DEF
 
 contains
 
   subroutine announce(msg)
     character(len=*), intent(in) :: msg
     integer :: i
-    logical :: found
     if (.not. MAPL_AM_I_ROOT()) return
-    found = .false.
     do i = 1, nannounced
-       if (trim(announced(i)) == trim(msg)) found = .true.
+       if (trim(announced(i)) == trim(msg)) return
     end do
-    if (.not. found .and. nannounced < size(announced)) then
+    if (nannounced < size(announced)) then
        nannounced = nannounced + 1
        announced(nannounced) = msg
        print '(2A)', ' CONFIG: ', trim(msg)
@@ -132,52 +112,134 @@ contains
     error stop 'CONFIG: invalid configuration'
   end subroutine die
 
-  subroutine read_cfg_mapl(MAPL_state, c)
-    type(MAPL_MetaComp), intent(inout) :: MAPL_state
-    type(cfg_t),         intent(out)   :: c
+  subroutine populate_cfg(c, read_str, read_int, read_real)
+    type(cfg_t), intent(out) :: c
+    interface
+       subroutine read_str(key, val)
+         character(len=*), intent(in)  :: key
+         character(len=*), intent(out) :: val
+       end subroutine read_str
+       subroutine read_int(key, val)
+         character(len=*), intent(in)  :: key
+         integer,          intent(out) :: val
+       end subroutine read_int
+       subroutine read_real(key, val)
+         character(len=*), intent(in)  :: key
+         real,             intent(out) :: val
+       end subroutine read_real
+    end interface
     character(len=ESMF_MAXSTR) :: tmp
-    integer :: status, i
-    call MAPL_GetResource(MAPL_state, c%model,    'MODEL_CONFIG:',       default=UNSET, RC=status)
-    call MAPL_GetResource(MAPL_state, c%lists(1), 'JASON_CONFIG:',       default=UNSET, RC=status)
-    call MAPL_GetResource(MAPL_state, c%lists(2), 'KROK_CONFIG:',        default=UNSET, RC=status)
-    call MAPL_GetResource(MAPL_state, c%lists(3), 'LUGH_CONFIG:',        default=UNSET, RC=status)
-    call MAPL_GetResource(MAPL_state, c%cldmicr,  'CLDMICR_OPTION:',     default=UNSET, RC=status)
-    call MAPL_GetResource(MAPL_state, c%shoc,     'TURBULENCE_DO_SHOC:', default=UNSET, RC=status)
-    call MAPL_GetResource(MAPL_state, c%pdf,      'PDFSHAPE:',           default=UNSET, RC=status)
-    call MAPL_GetResource(MAPL_state, c%lm,       'AGCM_LM:',            default=-1,    RC=status)
-    call MAPL_GetResource(MAPL_state, c%seq,      'SEQUENTIAL_PHYSICS:', default=-999., RC=status)
+    integer :: i
+
+    call read_str('MODEL_CONFIG:',        c%model)
+    call read_str('JASON_CONFIG:',        c%lists(1))
+    call read_str('KROK_CONFIG:',         c%lists(2))
+    call read_str('LUGH_CONFIG:',         c%lists(3))
+    call read_str('CLDMICR_OPTION:',      c%cldmicr)
+    call read_str('TURBULENCE_DO_SHOC:',  c%shoc)
+    call read_str('PDFSHAPE:',            c%pdf)
+    call read_int('AGCM_LM:',             c%lm)
+    call read_real('SEQUENTIAL_PHYSICS:', c%seq)
+
     if (.not. checked) then
+       call read_real_opt('SH_SIGMA_DX:',  sh_dx_cfg,  SH_SIGMA_DX_DEF)
+       call read_real_opt('SH_SIGMA_EXP:', sh_exp_cfg, SH_SIGMA_EXP_DEF)
+       call read_real_opt('MD_SIGMA_DX:',  md_dx_cfg,  MD_SIGMA_DX_DEF)
+       call read_real_opt('MD_SIGMA_EXP:', md_exp_cfg, MD_SIGMA_EXP_DEF)
+       call read_real_opt('DP_SIGMA_DX:',  dp_dx_cfg,  DP_SIGMA_DX_DEF)
+       call read_real_opt('DP_SIGMA_EXP:', dp_exp_cfg, DP_SIGMA_EXP_DEF)
+       call read_real_opt('GW_SIGMA_DX:',  gw_dx_cfg,  GW_SIGMA_DX_DEF)
+       call read_real_opt('GW_SIGMA_EXP:', gw_exp_cfg, GW_SIGMA_EXP_DEF)
+        if (any([sh_dx_cfg, md_dx_cfg, dp_dx_cfg, gw_dx_cfg] <= 0.0)) then
+           call die('*_SIGMA_DX values must be strictly positive (> 0.0)')
+        end if
+
        do i = 1, NOLD
-          call MAPL_GetResource(MAPL_state, tmp, trim(OLD_KEYS(i))//':', default=UNSET, RC=status)
-          if (trim(tmp) /= UNSET) call die('the key '//trim(OLD_KEYS(i))//' no longer exists; use the '//trim(NEW_TOKEN(i))// &
-                                           ' token of JASON_CONFIG / KROK_CONFIG / LUGH_CONFIG or MODEL_CONFIG')
+          call read_str(trim(OLD_KEYS(i))//':', tmp)
+          if (trim(tmp) /= UNSET) then
+             call die('the key '//trim(OLD_KEYS(i))//' no longer exists; use the '//trim(NEW_TOKEN(i))// &
+                      ' token of JASON_CONFIG / KROK_CONFIG / LUGH_CONFIG or MODEL_CONFIG')
+          end if
        end do
        call validate(c)
     end if
+
+  contains
+
+    subroutine read_real_opt(key, val, default_val)
+      character(len=*), intent(in)  :: key
+      real,             intent(out) :: val
+      real,             intent(in)  :: default_val
+      character(len=ESMF_MAXSTR) :: msg
+      character(len=32) :: kname
+      real :: rtmp
+      integer :: n
+
+      call read_real(key, rtmp)
+      kname = adjustl(key)
+      n = len_trim(kname)
+      if (n > 0 .and. kname(n:n) == ':') kname(n:n) = ' '
+
+      if (rtmp > -900.) then
+         val = rtmp
+         write(msg, '(A,G0,A,G0,A)') trim(kname)//'=', val, '  (AGCM.rc override; default=', default_val, ')'
+      else
+         val = default_val
+         write(msg, '(A,G0,A)') trim(kname)//'=', val, '  (default)'
+      end if
+      call announce(trim(msg))
+    end subroutine read_real_opt
+
+  end subroutine populate_cfg
+
+  subroutine read_cfg_mapl(MAPL_state, c)
+    type(MAPL_MetaComp), intent(inout) :: MAPL_state
+    type(cfg_t),         intent(out)   :: c
+    call populate_cfg(c, get_s, get_i, get_r)
+  contains
+    subroutine get_s(key, val)
+      character(len=*), intent(in)  :: key
+      character(len=*), intent(out) :: val
+      integer :: status
+      call MAPL_GetResource(MAPL_state, val, key, default=UNSET, RC=status)
+    end subroutine get_s
+    subroutine get_i(key, val)
+      character(len=*), intent(in)  :: key
+      integer,          intent(out) :: val
+      integer :: status
+      call MAPL_GetResource(MAPL_state, val, key, default=-1, RC=status)
+    end subroutine get_i
+    subroutine get_r(key, val)
+      character(len=*), intent(in)  :: key
+      real,             intent(out) :: val
+      integer :: status
+      call MAPL_GetResource(MAPL_state, val, key, default=-999., RC=status)
+    end subroutine get_r
   end subroutine read_cfg_mapl
 
   subroutine read_cfg_cf(CF, c)
     type(ESMF_Config), intent(inout) :: CF
     type(cfg_t),       intent(out)   :: c
-    character(len=ESMF_MAXSTR) :: tmp
-    integer :: status, i
-    call MAPL_GetResource(CF, c%model,    'MODEL_CONFIG:',       default=UNSET, RC=status)
-    call MAPL_GetResource(CF, c%lists(1), 'JASON_CONFIG:',       default=UNSET, RC=status)
-    call MAPL_GetResource(CF, c%lists(2), 'KROK_CONFIG:',        default=UNSET, RC=status)
-    call MAPL_GetResource(CF, c%lists(3), 'LUGH_CONFIG:',        default=UNSET, RC=status)
-    call MAPL_GetResource(CF, c%cldmicr,  'CLDMICR_OPTION:',     default=UNSET, RC=status)
-    call MAPL_GetResource(CF, c%shoc,     'TURBULENCE_DO_SHOC:', default=UNSET, RC=status)
-    call MAPL_GetResource(CF, c%pdf,      'PDFSHAPE:',           default=UNSET, RC=status)
-    call MAPL_GetResource(CF, c%lm,       'AGCM_LM:',            default=-1,    RC=status)
-    call MAPL_GetResource(CF, c%seq,      'SEQUENTIAL_PHYSICS:', default=-999., RC=status)
-    if (.not. checked) then
-       do i = 1, NOLD
-          call MAPL_GetResource(CF, tmp, trim(OLD_KEYS(i))//':', default=UNSET, RC=status)
-          if (trim(tmp) /= UNSET) call die('the key '//trim(OLD_KEYS(i))//' no longer exists; use the '//trim(NEW_TOKEN(i))// &
-                                           ' token of JASON_CONFIG / KROK_CONFIG / LUGH_CONFIG or MODEL_CONFIG')
-       end do
-       call validate(c)
-    end if
+    call populate_cfg(c, get_s, get_i, get_r)
+  contains
+    subroutine get_s(key, val)
+      character(len=*), intent(in)  :: key
+      character(len=*), intent(out) :: val
+      integer :: status
+      call MAPL_GetResource(CF, val, key, default=UNSET, RC=status)
+    end subroutine get_s
+    subroutine get_i(key, val)
+      character(len=*), intent(in)  :: key
+      integer,          intent(out) :: val
+      integer :: status
+      call MAPL_GetResource(CF, val, key, default=-1, RC=status)
+    end subroutine get_i
+    subroutine get_r(key, val)
+      character(len=*), intent(in)  :: key
+      real,             intent(out) :: val
+      integer :: status
+      call MAPL_GetResource(CF, val, key, default=-999., RC=status)
+    end subroutine get_r
   end subroutine read_cfg_cf
 
   ! ---------------- pure functions of the resources already read ----------------
@@ -188,7 +250,6 @@ contains
     u = adjustl(ESMF_UtilStringUpperCase(trim(s)))
   end function upper
 
-  ! the list as blank-separated, blank-delimited tokens
   function list_words(s) result(w)
     character(len=*), intent(in) :: s
     character(len=ESMF_MAXSTR+2) :: w
@@ -207,34 +268,42 @@ contains
     type(cfg_t),      intent(in) :: c
     integer,          intent(in) :: k
     character(len=*), intent(in) :: tk
-    in_list = index(trim(list_words(c%lists(k)))//' ', ' '//trim(tk)//' ') > 0
+    in_list = index(trim(list_words(c%lists(k)))//' ', ' '//trim(upper(tk))//' ') > 0
   end function in_list
 
   function group_of(tk) result(g)
     character(len=*), intent(in) :: tk
     character(len=3) :: g
     select case (trim(tk))
-    case ('GF','UW','CLD')
-       g = 'MST'
-    case ('BKG','ORO')
-       g = 'GWD'
-    case default
-       g = tk
+    case ('GF','UW','CLD'); g = 'MST'
+    case ('BKG','ORO');     g = 'GWD'
+    case default;          g = tk
     end select
   end function group_of
 
-  ! every token known, no token named twice, and no obsolete KROK_CONFIG value
+  function merge_model(c) result(m)
+    type(cfg_t), intent(in) :: c
+    character(len=ESMF_MAXSTR) :: m
+    if (trim(c%model) == UNSET) then
+       m = 'KROK'
+    else
+       m = upper(c%model)
+    end if
+  end function merge_model
+
   subroutine validate(c)
     type(cfg_t), intent(in) :: c
     character(len=ESMF_MAXSTR+2) :: w
-    character(len=ESMF_MAXSTR) :: one
+    character(len=ESMF_MAXSTR) :: one, m
     integer :: k, i, j, n, pos, cnt
     logical :: ok
-    character(len=ESMF_MAXSTR) :: m
+
     checked = .true.
     m = upper(c%model)
-    if (trim(m) /= UNSET .and. trim(m) /= 'JASON' .and. trim(m) /= 'KROK' .and. trim(m) /= 'LUGH') &
+    if (trim(m) /= UNSET .and. trim(m) /= 'JASON' .and. trim(m) /= 'KROK' .and. trim(m) /= 'LUGH') then
        call die('MODEL_CONFIG: unknown value "'//trim(c%model)//'"; valid: JASON KROK LUGH')
+    end if
+
     do k = 1, 3
        w = list_words(c%lists(k))
        n = len_trim(w)
@@ -249,40 +318,40 @@ contains
              j = j + 1
           end do
           one = w(pos:j-1)
-          if (k == 2 .and. (trim(one) == 'ALL' .or. trim(one) == 'AUTO' .or. trim(one) == 'NONE')) &
-             call die('KROK_CONFIG: "'//trim(one)//'" is obsolete; KROK_CONFIG lists the components that use the KROK settings. '// &
-                      'Use MODEL_CONFIG: JASON | KROK | LUGH for all components')
-          ok = .false.
-          do i = 1, NTOK
-             if (trim(one) == trim(KNOWN(i))) ok = .true.
-          end do
-          if (.not. ok) call die(trim(CFGNAME(k))//'_CONFIG: unknown component token "'//trim(one)// &
-                                 '"; valid: DYN SFC TRB GF UW CLD MST GWD BKG ORO RAD CHM IAU')
+          if (k == 2 .and. (trim(one) == 'ALL' .or. trim(one) == 'AUTO' .or. trim(one) == 'NONE')) then
+             call die('KROK_CONFIG: "'//trim(one)//'" is obsolete; use MODEL_CONFIG: JASON | KROK | LUGH')
+          end if
+          ok = any(KNOWN == trim(one))
+          if (.not. ok) then
+             call die(trim(CFGNAME(k))//'_CONFIG: unknown component token "'//trim(one)// &
+                      '"; valid: DYN SFC TRB GF UW CLD MST GWD BKG ORO RAD CHM IAU')
+          end if
           pos = j
        end do
     end do
+
     do i = 1, NTOK
-       cnt = 0
-       do k = 1, 3
-          if (in_list(c, k, trim(KNOWN(i)))) cnt = cnt + 1
-       end do
-       if (cnt > 1) call die('component token '//trim(KNOWN(i))//' is named in more than one of JASON_CONFIG, KROK_CONFIG, LUGH_CONFIG')
+       cnt = count([ in_list(c, 1, KNOWN(i)), in_list(c, 2, KNOWN(i)), in_list(c, 3, KNOWN(i)) ])
+       if (cnt > 1) then
+          call die('component token '//trim(KNOWN(i))//' is named in more than one *_CONFIG list')
+       end if
     end do
   end subroutine validate
 
-  ! configuration of one token before the SHOC-MF coupling
   integer function raw_level(c, token, lm_in)
-    type(cfg_t),      intent(in) :: c
-    character(len=*), intent(in) :: token
+    type(cfg_t),       intent(in) :: c
+    character(len=*),  intent(in) :: token
     integer, optional, intent(in) :: lm_in
     character(len=3) :: tk, grp
     character(len=ESMF_MAXSTR) :: m
     integer :: k, lm
+
     tk  = adjustl(upper(token))
     grp = group_of(tk)
     lm  = c%lm
     if (present(lm_in)) lm = lm_in
     m = upper(c%model)
+
     if (lm == 72) then
        raw_level = CFG_JASON
     else if (trim(m) == 'JASON') then
@@ -292,52 +361,46 @@ contains
     else
        raw_level = CFG_KROK
     end if
+
     do k = 1, 3
-       if (in_list(c, k, trim(grp))) raw_level = k
+       if (in_list(c, k, grp)) raw_level = k
     end do
     do k = 1, 3
-       if (in_list(c, k, trim(tk))) raw_level = k
+       if (in_list(c, k, tk))  raw_level = k
     end do
-    if (raw_level == CFG_LUGH .and. trim(tk) /= 'TRB' .and. trim(tk) /= 'UW') then
-       raw_level = CFG_KROK
-       call announce('LUGH for '//trim(tk)//' is the same as KROK (LUGH differs only in TRB, UW, SEQUENTIAL_PHYSICS): using KROK')
-    end if
   end function raw_level
 
   integer function c_level(c, token, lm_in)
-    type(cfg_t),      intent(in) :: c
-    character(len=*), intent(in) :: token
+    type(cfg_t),       intent(in) :: c
+    character(len=*),  intent(in) :: token
     integer, optional, intent(in) :: lm_in
     character(len=3) :: tk
-    character(len=ESMF_MAXSTR) :: msg
+    character(len=ESMF_MAXSTR) :: msg, lm_str
     integer :: lm
     logical :: trb_l, uw_l
+
     tk = adjustl(upper(token))
     c_level = raw_level(c, tk, lm_in)
-    if (trim(tk) == 'TRB' .or. trim(tk) == 'UW') then
+
+    if (tk == 'TRB' .or. tk == 'UW') then
        trb_l = raw_level(c, 'TRB', lm_in) == CFG_LUGH
        uw_l  = raw_level(c, 'UW',  lm_in) == CFG_LUGH
        if ((trb_l .neqv. uw_l) .and. c_level == CFG_LUGH) then
           c_level = CFG_KROK
-          call announce('TRB and UW are not both LUGH: SHOC-MF off, '//trim(tk)//' uses the KROK settings')
+          call announce('TRB and UW are not both LUGH: SHOC-MF off, '//tk//' uses KROK for coupling')
        end if
     end if
+
     lm = c%lm
     if (present(lm_in)) lm = lm_in
-    write(msg, '(A,I0,2A)') 'LM=', lm, '  '//trim(tk)//'=', trim(CFGNAME(c_level))
-    msg = 'MODEL_CONFIG='//trim(merge_model(c))//' '//trim(msg)
-    call announce(msg)
-  end function c_level
-
-  function merge_model(c) result(m)
-    type(cfg_t), intent(in) :: c
-    character(len=ESMF_MAXSTR) :: m
-    if (trim(c%model) == UNSET) then
-       m = 'KROK'
+    if (lm > 0) then
+       write(lm_str, '(A,I0)') ' LM=', lm
     else
-       m = upper(c%model)
+       lm_str = ''
     end if
-  end function merge_model
+    write(msg, '(4A)') 'MODEL_CONFIG=', trim(merge_model(c)), trim(lm_str), '  '//tk//'='//trim(CFGNAME(c_level))
+    call announce(trim(msg))
+  end function c_level
 
   logical function c_shoc(c)
     type(cfg_t), intent(in) :: c
@@ -352,22 +415,27 @@ contains
     call announce('SHOC-MF='//merge('on ', 'off', c_shoc))
   end function c_shoc
 
-  real function c_seq(c)
+  real function c_seq(c) result(res)
     type(cfg_t), intent(in) :: c
     character(len=ESMF_MAXSTR) :: msg
     logical :: lugh_shoc
-    lugh_shoc = raw_level(c, 'TRB') == CFG_LUGH .and. c_shoc(c)
+
+    lugh_shoc = (raw_level(c, 'TRB') == CFG_LUGH) .and. c_shoc(c)
+
     if (c%seq > -900.) then
-       c_seq = c%seq
-       if (c_seq > 0. .and. .not. lugh_shoc) then
-          write(msg, '(A,F0.1,A)') 'WARNING: SEQUENTIAL_PHYSICS=', c_seq, ' outside LUGH is not yet verified'
-          call announce(msg)
+       res = c%seq
+       if (res > 0. .and. .not. lugh_shoc) then
+          write(msg, '(A,F0.1,A)') 'WARNING: SEQUENTIAL_PHYSICS=', res, ' outside LUGH is not yet verified'
+          call announce(trim(msg))
        end if
     else if (lugh_shoc) then
-       c_seq = 2.0
+       res = 2.0
     else
-       c_seq = 0.0
+       res = 0.0
     end if
+
+    write(msg, '(A,F0.1)') 'SEQUENTIAL_PHYSICS=', res
+    call announce(trim(msg))
   end function c_seq
 
   function c_cldmicr(c) result(opt)
@@ -397,7 +465,39 @@ contains
     call announce('PDFSHAPE='//merge('6', '1', c_pdfshape > 5.5 .and. c_pdfshape < 6.5)//'  (all microphysics and turbulence)')
   end function c_pdfshape
 
-  ! ---------------- public wrappers: MAPL_MetaComp (Initialize, Run) ----------------
+  real function c_hgt_surface(c, lm_in) result(hgt)
+    type(cfg_t),       intent(in) :: c
+    integer, optional, intent(in) :: lm_in
+    character(len=ESMF_MAXSTR) :: msg
+    integer :: lm, lvl
+
+    lm = c%lm
+    if (present(lm_in)) lm = lm_in
+
+    if (lm == 72) then
+       hgt = 0.0
+    else if (in_list(c, 1, 'SFC')) then
+       hgt = 0.0
+    else if (in_list(c, 3, 'SFC')) then
+       hgt = 0.0
+    else if (in_list(c, 2, 'SFC')) then
+       hgt = 50.0
+    else if (trim(upper(c%model)) == 'LUGH') then
+       hgt = 0.0
+    else
+       lvl = raw_level(c, 'SFC', lm_in)
+       if (lvl == CFG_JASON) then
+          hgt = 0.0
+       else
+          hgt = 50.0
+       end if
+    end if
+
+    write(msg, '(A,F5.1,A,I0)') 'HGT_SURFACE=', hgt, '  LM=', lm
+    call announce(trim(msg))
+  end function c_hgt_surface
+
+  ! ---------------- public wrappers: MAPL_MetaComp ----------------
 
   integer function config_of_mapl(MAPL_state, token, lm)
     type(MAPL_MetaComp), intent(inout) :: MAPL_state
@@ -414,6 +514,13 @@ contains
     integer, optional,   intent(in)    :: lm
     jason_on_mapl = config_of_mapl(MAPL_state, token, lm) == CFG_JASON
   end function jason_on_mapl
+
+  logical function krok_on_mapl(MAPL_state, token, lm)
+    type(MAPL_MetaComp), intent(inout) :: MAPL_state
+    character(len=*),    intent(in)    :: token
+    integer, optional,   intent(in)    :: lm
+    krok_on_mapl = config_of_mapl(MAPL_state, token, lm) == CFG_KROK
+  end function krok_on_mapl
 
   logical function lugh_on_mapl(MAPL_state, token, lm)
     type(MAPL_MetaComp), intent(inout) :: MAPL_state
@@ -451,7 +558,14 @@ contains
     config_pdfshape_mapl = c_pdfshape(c)
   end function config_pdfshape_mapl
 
-  ! Directory prefix of the RRTMGP data files: with RRTMGP (RAD not JASON) the v1.8 files of the ExtData tree, otherwise empty (bare file names)
+  real function config_hgt_surface_mapl(MAPL_state, lm)
+    type(MAPL_MetaComp), intent(inout) :: MAPL_state
+    integer, optional,   intent(in)    :: lm
+    type(cfg_t) :: c
+    call read_cfg_mapl(MAPL_state, c)
+    config_hgt_surface_mapl = c_hgt_surface(c, lm)
+  end function config_hgt_surface_mapl
+
   function config_rrtmgp_dir(MAPL_state) result(dir)
     type(MAPL_MetaComp), intent(inout) :: MAPL_state
     character(len=40) :: dir
@@ -462,7 +576,7 @@ contains
     end if
   end function config_rrtmgp_dir
 
-  ! ---------------- public wrappers: ESMF_Config (SetServices) ----------------
+  ! ---------------- public wrappers: ESMF_Config ----------------
 
   integer function config_of_cf(CF, token, lm)
     type(ESMF_Config), intent(inout) :: CF
@@ -479,6 +593,13 @@ contains
     integer, optional, intent(in)    :: lm
     jason_on_cf = config_of_cf(CF, token, lm) == CFG_JASON
   end function jason_on_cf
+
+  logical function krok_on_cf(CF, token, lm)
+    type(ESMF_Config), intent(inout) :: CF
+    character(len=*),  intent(in)    :: token
+    integer, optional, intent(in)    :: lm
+    krok_on_cf = config_of_cf(CF, token, lm) == CFG_KROK
+  end function krok_on_cf
 
   logical function lugh_on_cf(CF, token, lm)
     type(ESMF_Config), intent(inout) :: CF
@@ -516,4 +637,64 @@ contains
     config_pdfshape_cf = c_pdfshape(c)
   end function config_pdfshape_cf
 
+  real function config_hgt_surface_cf(CF, lm)
+    type(ESMF_Config), intent(inout) :: CF
+    integer, optional, intent(in)    :: lm
+    type(cfg_t) :: c
+    call read_cfg_cf(CF, c)
+    config_hgt_surface_cf = c_hgt_surface(c, lm)
+  end function config_hgt_surface_cf
+
+  ! ---------------- pure sigma parameterizations ----------------
+
+  pure elemental real function arakawa_sigma_core(dx, base_dx, base_exp) result(res)
+    real, intent(in) :: dx, base_dx, base_exp
+    real, parameter  :: A_COEFF = 0.9839
+    real, parameter  :: K_COEFF = 0.09835
+
+    res = (1.0 - A_COEFF * exp(-K_COEFF * (dx / base_dx))) ** base_exp
+  end function arakawa_sigma_core
+
+  pure elemental real function sh_sigma(dx, BASE_DX, BASE_EXP) result(res)
+    real,           intent(in) :: dx
+    real, optional, intent(in) :: BASE_DX, BASE_EXP
+    real :: base_len, tmp_exp
+
+    base_len = sh_dx_cfg;  if (present(BASE_DX))  base_len = BASE_DX
+    tmp_exp  = sh_exp_cfg; if (present(BASE_EXP)) tmp_exp  = BASE_EXP
+    res = arakawa_sigma_core(dx, base_len, tmp_exp)
+  end function sh_sigma
+
+  pure elemental real function md_sigma(dx, BASE_DX, BASE_EXP) result(res)
+    real,           intent(in) :: dx
+    real, optional, intent(in) :: BASE_DX, BASE_EXP
+    real :: base_len, tmp_exp
+
+    base_len = md_dx_cfg;  if (present(BASE_DX))  base_len = BASE_DX
+    tmp_exp  = md_exp_cfg; if (present(BASE_EXP)) tmp_exp  = BASE_EXP
+    res = arakawa_sigma_core(dx, base_len, tmp_exp)
+  end function md_sigma
+
+  pure elemental real function dp_sigma(dx, BASE_DX, BASE_EXP) result(res)
+    real,           intent(in) :: dx
+    real, optional, intent(in) :: BASE_DX, BASE_EXP
+    real :: base_len, tmp_exp
+
+    base_len = dp_dx_cfg;  if (present(BASE_DX))  base_len = BASE_DX
+    tmp_exp  = dp_exp_cfg; if (present(BASE_EXP)) tmp_exp  = BASE_EXP
+    res = arakawa_sigma_core(dx, base_len, tmp_exp)
+  end function dp_sigma
+
+  pure elemental real function gw_sigma(imsize, BASE_DX, BASE_EXP) result(res)
+    integer,        intent(in) :: imsize
+    real, optional, intent(in) :: BASE_DX, BASE_EXP
+    real :: dx_m, base_len, tmp_exp
+
+    dx_m     = 3.6e7 / real(imsize)
+    base_len = gw_dx_cfg;  if (present(BASE_DX))  base_len = BASE_DX
+    tmp_exp  = gw_exp_cfg; if (present(BASE_EXP)) tmp_exp  = BASE_EXP
+    res = arakawa_sigma_core(dx_m, base_len, tmp_exp)
+  end function gw_sigma
+
 end module GEOS_ConfigMod
+
