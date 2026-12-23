@@ -81,8 +81,8 @@ module GEOS_ConfigMod
   ! defaults and updated once when populate_cfg runs.
   ! ---------------------------------------------------------------------------
   real, parameter :: SH_SIGMA_DX_DEF =  750.0, SH_SIGMA_EXP_DEF = 2.0
-  real, parameter :: MD_SIGMA_DX_DEF =  750.0, MD_SIGMA_EXP_DEF = 2.0
-  real, parameter :: DP_SIGMA_DX_DEF =  750.0, DP_SIGMA_EXP_DEF = 2.0
+  real, parameter :: MD_SIGMA_DX_DEF = 1500.0, MD_SIGMA_EXP_DEF = 1.5
+  real, parameter :: DP_SIGMA_DX_DEF = 3000.0, DP_SIGMA_EXP_DEF = 1.0
   real, parameter :: GW_SIGMA_DX_DEF = 1000.0, GW_SIGMA_EXP_DEF = 1.0
 
   real, save :: sh_dx_cfg  = SH_SIGMA_DX_DEF, sh_exp_cfg  = SH_SIGMA_EXP_DEF
